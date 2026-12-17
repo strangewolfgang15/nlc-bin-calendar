@@ -48,3 +48,28 @@ jobs:
       - name: Deploy calendar
         id: deployment
         uses: actions/deploy-pages@v4
+  record-refresh:
+    needs: deploy
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out calendar repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Record the first successful refresh each month
+        shell: bash
+        run: |
+          period=$(date -u +%Y-%m)
+          record="Successful calendar deployment: $period (UTC)"
+          if [ "$(cat last-successful-refresh.txt 2>/dev/null || true)" = "$record" ]; then
+            exit 0
+          fi
+          printf '%s\n' "$record" > last-successful-refresh.txt
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add last-successful-refresh.txt
+          git commit -m "Record successful calendar refresh for $period"
+          git push origin main
